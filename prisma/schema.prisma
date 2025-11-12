@@ -1,0 +1,117 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+enum OrderStatus {
+  pendente
+  aceito
+  em_preparo
+  enviado
+  entregue
+  cancelado
+}
+
+model Setting {
+  key   String            @id
+  value String
+}
+
+model User {
+  id                 Int                 @id @default(autoincrement())
+  email              String              @unique
+  name               String
+  password           String
+  active             Boolean
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  pushSubscriptions  PushSubscription[]
+}
+
+model Product {
+  id          Int         @id @default(autoincrement())
+  name        String
+  description String?
+  price       Decimal
+  imgUrl      Json?       @map("img_url")
+  isActive    Boolean     @default(false) @map("is_active")
+  inStock     Int         @map("in_stock")
+  brand       String
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  deletedAt   DateTime?   @map("deleted_at")
+  categoryId  Int?
+  category    Category?    @relation(fields: [categoryId], references: [id])
+  OrderItem   OrderItem[]
+  stockMovements StockMovement[]
+}
+
+model Category {
+  id            Int           @id @default(autoincrement())
+  name          String        @unique      
+  slug          String        @unique
+
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  deletedAt     DateTime? @map("deleted_at")
+
+  products Product[]
+}
+
+model Order {
+  id              Int           @id @default(autoincrement())
+  customerName    String        @map("customer_name")
+  customerPhone   String        @map("customer_phone")
+  deliveryAddress String        @map("delivery_address")
+  status          OrderStatus   @default(pendente)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at")
+  totalPrice      Decimal?      @map("total_price")
+
+  OrderItem       OrderItem[]
+  stockMovements  StockMovement[]
+}
+
+model OrderItem {
+  id              Int     @id @default(autoincrement())
+  quantity        Int
+  priceAtPurchase Decimal
+
+  order     Order @relation(fields: [orderId], references: [id])
+  orderId   Int   @map("order_id")
+
+  product   Product @relation(fields: [productId], references: [id])
+  productId Int     @map("product_id")
+}
+
+model StockMovement {
+  id             Int      @id @default(autoincrement())
+  quantityChange Int      @map("quantity_change")
+  reason         String
+  createdAt      DateTime @default(now()) @map("created_at")
+  
+  product   Product @relation(fields: [productId], references: [id])
+  productId Int     @map("product_id")
+  
+  order     Order? @relation(fields: [orderId], references: [id])
+  orderId   Int?   @map("order_id")
+}
+
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  endpoint  String
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, endpoint])
+  @@map("push_subscriptions")
+}
